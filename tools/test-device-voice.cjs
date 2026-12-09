@@ -60,6 +60,28 @@ const other={...ko,name:'다른 한국어',voiceURI:'ko2'};
    }
    await page.locator('#voice-done').click();
    assert.equal(await page.locator('#voice-btn').evaluate(b=>b===document.activeElement),true);
+   if(scenario==='available'){
+    const praise=await page.evaluate(()=>{
+     testSaid=[];lastPraiseAt=-Infinity;speechSynthesis.speaking=true;speakPraise();
+     const busy=testSaid.length;speechSynthesis.speaking=false;speakPraise();speakPraise();
+     const repeated=testSaid.length;
+     const lines=[];for(let i=0;i<20;i++){lastPraiseAt=-Infinity;speakPraise();lines.push(testSaid.at(-1).text)}
+     return {busy,repeated,lines,allowed:shadowCheers.map(c=>c[1])};
+    });
+    assert.equal(praise.busy,0);assert.equal(praise.repeated,1);
+    assert(praise.lines.every((line,i)=>praise.allowed.includes(line)&&(!i||line!==praise.lines[i-1])));
+    await page.evaluate(()=>{
+     guideReady=()=>{};hiddenPlay(0,1);lastPraiseAt=-Infinity;testSaid=[];
+     const items=hiddenScenes[0][3];state.found=new Set(items.slice(0,-1).map(i=>i[0]));
+     const [,x,y,w,h]=items.at(-1),board=document.querySelector('#hboard'),r=board.getBoundingClientRect();
+     board.onpointerdown({clientX:r.left+(x+w/2)*r.width/100,clientY:r.top+(y+h/2)*r.height/100});
+    });
+    assert.equal(await page.evaluate(()=>testSaid.length),0);
+    await page.locator('#result-home').waitFor();
+    assert.equal(await page.evaluate(()=>testSaid.length),1);
+    assert(praise.allowed.includes(await page.evaluate(()=>testSaid[0].text)));
+    console.log('PASS single praise, busy/rapid suppression, final-answer deduplication');
+   }
    assert.equal(requests.some(u=>/\/voice\/.*\.mp3/.test(u)),false);
    assert.deepEqual(errors,[]);
    for(const [ua,touch,label] of [['Android',0,'안드로이드'],['iPad',5,'아이폰·아이패드'],['Macintosh',5,'아이폰·아이패드'],['Windows',0,'윈도우']]){
